@@ -30,6 +30,12 @@ def parse_args() -> argparse.Namespace:
         default=None,
         help="Random seed to repeat the same simulation",
     )
+    parser.add_argument(
+        "--scenario",
+        choices=["random", "overheat"],
+        default="random",
+        help="random: anomalies aleatoires | overheat: device-001 chauffe progressivement",
+    )
     return parser.parse_args()
 
 
@@ -51,12 +57,22 @@ def anomalous_reading() -> tuple[float, float, str]:
     return temperature, humidity, kind
 
 
+def overheat_reading(device_number: int, round_number: int) -> tuple[float, float, str]:
+    """device-001 heats up by 6 C per round (25 -> 100 C); others stay normal."""
+    temperature, humidity = normal_reading()
+    if device_number == 1:
+        temperature = round(min(25 + round_number * 6, 100), 2)
+        return temperature, humidity, "overheat"
+    return temperature, humidity, "normal"
+
+
 async def simulate(
     devices: int,
     interval: float,
     count: int,
     anomaly_rate: float = 0.15,
     seed: int | None = None,
+    scenario: str = "random",
 ) -> None:
     if devices < 1:
         raise ValueError("devices must be at least 1")
@@ -76,8 +92,11 @@ async def simulate(
     async with httpx.AsyncClient(timeout=10) as client:
         while count == 0 or sent < count:
             device_number = sent % devices + 1
+            round_number = sent // devices
             kind = "normal"
-            if random.random() < anomaly_rate:
+            if scenario == "overheat":
+                temperature, humidity, kind = overheat_reading(device_number, round_number)
+            elif random.random() < anomaly_rate:
                 temperature, humidity, kind = anomalous_reading()
             else:
                 temperature, humidity = normal_reading()
@@ -108,6 +127,7 @@ if __name__ == "__main__":
                 arguments.count,
                 arguments.anomaly_rate,
                 arguments.seed,
+                arguments.scenario,
             )
         )
     except KeyboardInterrupt:
