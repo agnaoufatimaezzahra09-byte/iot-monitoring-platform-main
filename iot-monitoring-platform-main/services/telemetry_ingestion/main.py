@@ -1,14 +1,17 @@
 import json
+import logging
 from contextlib import asynccontextmanager
 
 from aiokafka import AIOKafkaProducer
-from fastapi import FastAPI, Request, status
+from aiokafka.errors import KafkaError
+from fastapi import FastAPI, HTTPException, Request, status
 
 from shared.config import load_settings
 from shared.telemetry import TelemetryInput, create_event
 
 
 settings = load_settings()
+logger = logging.getLogger("telemetry_ingestion")
 
 
 @asynccontextmanager
@@ -42,11 +45,23 @@ async def ingest_telemetry(
     key = event.device_id.encode("utf-8")
 
     producer: AIOKafkaProducer = request.app.state.kafka_producer
-    await producer.send_and_wait(
-        settings.kafka_telemetry_topic,
-        value=message,
-        key=key,
+    try:
+        await producer.send_and_wait(
+            settings.kafka_telemetry_topic,
+            value=message,
+            key=key,
+        )
+    except KafkaError as error:
+        logger.error("Kafka publish failed for %s: %s", event.device_id, error)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Message broker unavailable, retry later",
+        ) from error
+
+    logger.info(
+        "accepted device=%s temp=%.2f hum=%.2f",
+        event.device_id,
+        event.temperature,
+        event.humidity,
     )
-
     return {"status": "accepted", "device_id": event.device_id}
-
