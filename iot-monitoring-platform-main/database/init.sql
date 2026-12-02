@@ -1,3 +1,4 @@
+-- Table des mesures IoT
 CREATE TABLE IF NOT EXISTS telemetry (
     id BIGSERIAL PRIMARY KEY,
     device_id VARCHAR(100) NOT NULL,
@@ -31,3 +32,18 @@ CREATE TABLE IF NOT EXISTS alerts (
 CREATE UNIQUE INDEX IF NOT EXISTS idx_active_alert
 ON alerts (device_id, alert_type)
 WHERE status = 'ACTIVE';
+
+-- Gestion des messages Kafka déjà traités
+-- Idempotence du Alert Consumer
+CREATE TABLE IF NOT EXISTS alert_processed_messages (
+    topic VARCHAR(255) NOT NULL,
+    partition_id INTEGER NOT NULL,
+    message_offset BIGINT NOT NULL,
+    processed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    PRIMARY KEY (
+        topic,
+        partition_id,
+        message_offset
+    )
+);
