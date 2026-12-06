@@ -7,6 +7,7 @@ class Settings:
     kafka_bootstrap_servers: str
     kafka_telemetry_topic: str
     kafka_storage_group_id: str
+    kafka_alert_group_id: str
     kafka_consumer_batch_size: int
     kafka_consumer_batch_wait_ms: int
     postgres_dsn: str
@@ -33,6 +34,9 @@ def load_settings() -> Settings:
         ),
         kafka_storage_group_id=os.getenv(
             "KAFKA_STORAGE_GROUP_ID", "storage-consumer"
+        ),
+        kafka_alert_group_id=os.getenv(
+            "KAFKA_ALERT_GROUP_ID", "alert-consumer"
         ),
         kafka_consumer_batch_size=int(
             os.getenv("KAFKA_CONSUMER_BATCH_SIZE", "100")
