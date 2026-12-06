@@ -1,5 +1,6 @@
+
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 
 @dataclass(frozen=True)
@@ -8,12 +9,34 @@ class Settings:
     kafka_telemetry_topic: str
     kafka_storage_group_id: str
     kafka_alert_group_id: str
+
+    # Configuration du Outbox Publisher
+    kafka_alert_topic: str
+    outbox_batch_size: int
+    outbox_poll_interval: float
+    outbox_retry_delay: float
+
+    # Configuration du Notification Consumer
+    kafka_notification_group_id: str
+    kafka_alert_dlq_topic: str
+    notification_dry_run: bool
+    notification_max_attempts: int
+    notification_retry_delay: float
+    notification_mock_mode: bool
+
+    # Configuration SMTP Gmail
+    smtp_host: str
+    smtp_port: int
+    smtp_username: str
+    smtp_password: str = field(repr=False)
+    smtp_recipient: str
+
     kafka_consumer_batch_size: int
     kafka_consumer_batch_wait_ms: int
     postgres_dsn: str
     ingestion_url: str
     storage_metrics_url: str
-    storage_metrics_port: int
+    storage_metrics_port: str
     pipeline_sample_interval_seconds: float
     pipeline_drain_timeout_seconds: float
     kubernetes_api_url: str
@@ -38,6 +61,61 @@ def load_settings() -> Settings:
         kafka_alert_group_id=os.getenv(
             "KAFKA_ALERT_GROUP_ID", "alert-consumer"
         ),
+
+        # Configuration du Outbox Publisher
+        kafka_alert_topic=os.getenv(
+            "KAFKA_ALERT_TOPIC", "alerts.critical"
+        ),
+        outbox_batch_size=int(
+            os.getenv("OUTBOX_BATCH_SIZE", "10")
+        ),
+        outbox_poll_interval=float(
+            os.getenv("OUTBOX_POLL_INTERVAL", "2")
+        ),
+        outbox_retry_delay=float(
+            os.getenv("OUTBOX_RETRY_DELAY", "5")
+        ),
+
+        # Configuration du Notification Consumer
+        kafka_notification_group_id=os.getenv(
+            "KAFKA_NOTIFICATION_GROUP_ID",
+            "notification-consumer"
+        ),
+        kafka_alert_dlq_topic=os.getenv(
+            "KAFKA_ALERT_DLQ_TOPIC",
+            "alerts.critical.dlq"
+        ),
+        notification_dry_run=os.getenv(
+            "NOTIFICATION_DRY_RUN", "true"
+        ).strip().lower() != "false",
+        notification_max_attempts=int(
+            os.getenv("NOTIFICATION_MAX_ATTEMPTS", "3")
+        ),
+        notification_retry_delay=float(
+            os.getenv("NOTIFICATION_RETRY_DELAY", "5")
+        ),
+        notification_mock_mode=(
+            os.getenv("NOTIFICATION_MOCK_MODE", "false")
+            .strip().lower() == "true"
+        ),
+
+        # Configuration SMTP Gmail
+        smtp_host=os.getenv(
+            "SMTP_HOST", "smtp.gmail.com"
+        ),
+        smtp_port=int(
+            os.getenv("SMTP_PORT", "587")
+        ),
+        smtp_username=os.getenv(
+            "SMTP_USERNAME", ""
+        ),
+        smtp_password=os.getenv(
+            "SMTP_PASSWORD", ""
+        ),
+        smtp_recipient=os.getenv(
+            "SMTP_RECIPIENT", ""
+        ),
+
         kafka_consumer_batch_size=int(
             os.getenv("KAFKA_CONSUMER_BATCH_SIZE", "100")
         ),
@@ -48,20 +126,30 @@ def load_settings() -> Settings:
             "POSTGRES_DSN",
             "postgresql://iot:iot@localhost:5432/iot_monitoring",
         ),
-        ingestion_url=os.getenv("INGESTION_URL", "http://localhost:8000"),
+        ingestion_url=os.getenv(
+            "INGESTION_URL", "http://localhost:8000"
+        ),
         storage_metrics_url=os.getenv(
             "STORAGE_METRICS_URL", "http://localhost:9100/metrics"
         ),
-        storage_metrics_port=int(os.getenv("STORAGE_METRICS_PORT", "9100")),
+        storage_metrics_port=int(
+            os.getenv("STORAGE_METRICS_PORT", "9100")
+        ),
         pipeline_sample_interval_seconds=float(
             os.getenv("PIPELINE_SAMPLE_INTERVAL_SECONDS", "1")
         ),
         pipeline_drain_timeout_seconds=float(
             os.getenv("PIPELINE_DRAIN_TIMEOUT_SECONDS", "60")
         ),
-        kubernetes_api_url=os.getenv("KUBERNETES_API_URL", ""),
-        kubernetes_namespace=os.getenv("KUBERNETES_NAMESPACE", "iot-monitoring"),
-        kubernetes_metrics_url=os.getenv("KUBERNETES_METRICS_URL", ""),
+        kubernetes_api_url=os.getenv(
+            "KUBERNETES_API_URL", ""
+        ),
+        kubernetes_namespace=os.getenv(
+            "KUBERNETES_NAMESPACE", "iot-monitoring"
+        ),
+        kubernetes_metrics_url=os.getenv(
+            "KUBERNETES_METRICS_URL", ""
+        ),
         postgres_pod_name_prefix=os.getenv(
             "POSTGRES_POD_NAME_PREFIX", "postgres-"
         ),

@@ -47,3 +47,36 @@ CREATE TABLE IF NOT EXISTS alert_processed_messages (
         message_offset
     )
 );
+-- Table Transactional Outbox
+CREATE TABLE IF NOT EXISTS notification_outbox (
+    event_id UUID PRIMARY KEY,
+    alert_id BIGINT NOT NULL REFERENCES alerts(id),
+    payload JSONB NOT NULL,
+
+    status VARCHAR(10) NOT NULL DEFAULT 'PENDING'
+        CHECK (status IN ('PENDING', 'PUBLISHED')),
+
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    published_at TIMESTAMPTZ
+);
+
+-- Index pour rechercher rapidement les notifications en attente
+CREATE INDEX IF NOT EXISTS idx_outbox_pending
+ON notification_outbox (created_at)
+WHERE status = 'PENDING';
+
+
+-- Historique des notifications email
+CREATE TABLE IF NOT EXISTS notification_history (
+    event_id UUID PRIMARY KEY,
+
+    status VARCHAR(10) NOT NULL DEFAULT 'PENDING'
+        CHECK (status IN ('PENDING', 'SENT', 'FAILED')),
+
+    attempts INTEGER NOT NULL DEFAULT 0
+        CHECK (attempts >= 0),
+
+    last_error TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    sent_at TIMESTAMPTZ
+);
