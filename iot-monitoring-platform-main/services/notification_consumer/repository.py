@@ -150,4 +150,4 @@ async def release_notification_lock(conn, event_id):
 
         result = await cur.fetchone()
 
-        return result[0]        
+        return result[0]

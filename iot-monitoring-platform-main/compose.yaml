@@ -123,7 +123,7 @@ services:
       postgres:
         condition: service_healthy
 
-  
+
   notification-consumer:
     image: iot-monitoring-app:local
     command: ["python", "-m", "services.notification_consumer.main"]
