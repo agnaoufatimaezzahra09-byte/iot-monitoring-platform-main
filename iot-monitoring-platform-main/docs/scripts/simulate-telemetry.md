@@ -1,48 +1,72 @@
-# Simulate telemetry
+# Industrial Conveyor Telemetry Simulator
 
 ## What it does
 
-`scripts/simulate_telemetry.py` acts like a small group of IoT devices. It
-creates plausible temperature and humidity readings and sends them to the
-ingestion API at a chosen interval.
+`scripts/simulate_telemetry.py` simulates IoT sensors installed on industrial conveyor systems in mining sites.
 
-## Data flow
+It generates electric motor temperature and electrical cabinet humidity readings for conveyors such as `convoyeur-01`.
 
-The simulator cycles through device IDs, creates a UTC `recorded_at` timestamp,
-and sends each JSON payload to `POST /telemetry`. It uses one asynchronous HTTP
-client but sends the requests one after another. A non-success HTTP response
-stops the script with an error.
+## Simulation scenarios
+
+- `normal`: motor temperature between 40 and 60 C and humidity between 30 and 60%.
+- `motor_overheat`: gradually increases the first conveyor motor temperature up to 100 C.
+- `excessive_humidity`: gradually increases humidity inside the first conveyor electrical cabinet up to 100%.
+
+Other conveyors continue generating normal readings during anomaly scenarios.
+
+## Data format
+
+Each telemetry message keeps the existing API-compatible fields:
+
+- `device_id`: conveyor identifier.
+- `temperature`: motor temperature in Celsius.
+- `humidity`: electrical cabinet humidity in percent.
+- `recorded_at`: UTC timestamp.
 
 ## Important functions
 
-- `parse_args()` reads device count, message interval, and optional message
-  count.
-- `simulate()` validates the inputs, builds each reading, sends it, and waits
-  for the configured interval.
+- `parse_args()`: reads simulation arguments.
+- `normal_reading()`: generates normal readings.
+- `motor_overheat_reading()`: simulates motor overheating.
+- `excessive_humidity_reading()`: simulates excessive humidity.
+- `simulate()`: sends telemetry to the ingestion API.
 
 ## Dependencies
 
-The script depends on HTTPX and `shared/config.py`. The ingestion endpoint is
-read from `INGESTION_URL`.
+The script depends on HTTPX and `shared/config.py`.
+
+The ingestion endpoint is read from `INGESTION_URL`.
 
 ## How to run it
 
-Send five messages through Docker Compose:
+### Normal simulation
 
 ```powershell
-docker compose --profile tools run --rm simulator --devices 3 --interval 0.1 --count 5
+docker compose --profile tools run --rm simulator --devices 3 --interval 1 --count 5 --scenario normal
 ```
 
-For direct development with the Python dependencies installed:
+### Motor overheating
 
 ```powershell
-python scripts/simulate_telemetry.py --devices 3 --interval 0.1 --count 5
+docker compose --profile tools run --rm simulator --devices 3 --interval 1 --count 36 --scenario motor_overheat
+```
+
+### Excessive cabinet humidity
+
+```powershell
+docker compose --profile tools run --rm simulator --devices 3 --interval 1 --count 36 --scenario excessive_humidity
+```
+
+### Direct Python execution
+
+```powershell
+python scripts/simulate_telemetry.py --devices 3 --interval 1 --count 5 --scenario normal
 ```
 
 Use `--count 0`, or omit `--count`, to run until `Ctrl+C` is pressed.
 
 ## What to understand
 
-This script checks the normal end-to-end data flow. It deliberately avoids
-concurrency and latency calculations; use `scripts/load_test.py` for load and
-performance measurements.
+The simulator supports functional testing of industrial conveyor monitoring while preserving compatibility with the existing ingestion API and downstream services.
+
+Use `scripts/load_test.py` for load and performance measurements.

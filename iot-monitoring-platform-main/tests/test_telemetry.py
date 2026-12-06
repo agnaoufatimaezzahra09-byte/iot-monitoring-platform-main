@@ -8,7 +8,7 @@ from shared.telemetry import TelemetryInput, create_event
 
 def test_create_event_adds_ingestion_timestamp() -> None:
     telemetry = TelemetryInput(
-        device_id="device-001",
+        device_id="convoyeur-01",
         temperature=23.4,
         humidity=51.2,
         recorded_at=datetime.now(timezone.utc),
@@ -23,7 +23,7 @@ def test_create_event_adds_ingestion_timestamp() -> None:
 def test_humidity_must_be_in_valid_range() -> None:
     with pytest.raises(ValidationError):
         TelemetryInput(
-            device_id="device-001",
+            device_id="convoyeur-01",
             temperature=23.4,
             humidity=101,
             recorded_at=datetime.now(timezone.utc),
@@ -33,7 +33,7 @@ def test_humidity_must_be_in_valid_range() -> None:
 def test_recorded_at_requires_timezone() -> None:
     with pytest.raises(ValidationError):
         TelemetryInput(
-            device_id="device-001",
+            device_id="convoyeur-01",
             temperature=23.4,
             humidity=51.2,
             recorded_at=datetime.now(),
