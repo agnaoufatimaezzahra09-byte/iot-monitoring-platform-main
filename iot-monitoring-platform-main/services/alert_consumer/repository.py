@@ -1,8 +1,36 @@
+from uuid import uuid4
+from psycopg.types.json import Jsonb
+
+
 async def save_alert(conn, result):
 
     async with conn.cursor() as cur:
 
-        # Cas 1 : Retour à la normale
+        # 1. Recuperer l'ancienne severite
+        await cur.execute(
+            """
+            SELECT severity
+            FROM alerts
+            WHERE device_id = %s
+              AND alert_type = %s
+              AND status = 'ACTIVE'
+            FOR UPDATE
+            """,
+            (
+                result["device_id"],
+                result["alert_type"],
+            ),
+        )
+
+        previous_alert = await cur.fetchone()
+
+        previous_severity = (
+            previous_alert[0]
+            if previous_alert
+            else "NORMAL"
+        )
+
+        # 2. Retour a la normale
         if result["severity"] == "NORMAL":
 
             await cur.execute(
@@ -21,7 +49,7 @@ async def save_alert(conn, result):
                 ),
             )
 
-        # Cas 2 : WARNING ou CRITICAL
+        # 3. WARNING ou CRITICAL
         else:
 
             message = (
@@ -53,6 +81,8 @@ async def save_alert(conn, result):
                     value = EXCLUDED.value,
                     threshold = EXCLUDED.threshold,
                     message = EXCLUDED.message
+
+                RETURNING id
                 """,
                 (
                     result["device_id"],
@@ -65,8 +95,48 @@ async def save_alert(conn, result):
                 ),
             )
 
+            alert_id = (await cur.fetchone())[0]
 
-# Gestion des messages Kafka dupliqués
+            # 4. Detection d'une transition vers CRITICAL
+            if (
+                result["severity"] == "CRITICAL"
+                and previous_severity != "CRITICAL"
+            ):
+
+                event_id = uuid4()
+
+                payload = {
+                    "event_id": str(event_id),
+                    "alert_id": alert_id,
+                    "device_id": result["device_id"],
+                    "alert_type": result["alert_type"],
+                    "previous_severity": previous_severity,
+                    "severity": result["severity"],
+                    "value": result["value"],
+                    "threshold": result["threshold"],
+                    "message": message,
+                    "recorded_at": result["recorded_at"].isoformat(),
+                }
+
+                # 5. Enregistrement dans Transactional Outbox
+                await cur.execute(
+                    """
+                    INSERT INTO notification_outbox (
+                        event_id,
+                        alert_id,
+                        payload
+                    )
+                    VALUES (%s, %s, %s)
+                    """,
+                    (
+                        event_id,
+                        alert_id,
+                        Jsonb(payload),
+                    ),
+                )
+
+
+# Gestion des messages Kafka dupliques
 async def register_message(conn, message):
 
     async with conn.cursor() as cur:

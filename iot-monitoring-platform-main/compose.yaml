@@ -89,6 +89,7 @@ services:
         condition: service_healthy
       postgres:
         condition: service_healthy
+
   alert-consumer:
     image: iot-monitoring-app:local
     command: ["python", "-m", "services.alert_consumer.main"]
@@ -103,6 +104,60 @@ services:
         condition: service_healthy
       postgres:
         condition: service_healthy
+
+  outbox-publisher:
+    image: iot-monitoring-app:local
+    command: ["python", "-m", "services.outbox_publisher.main"]
+    restart: on-failure
+    stop_grace_period: 60s
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      KAFKA_ALERT_TOPIC: alerts.critical
+      POSTGRES_DSN: postgresql://iot:iot@postgres:5432/iot_monitoring
+      OUTBOX_BATCH_SIZE: "10"
+      OUTBOX_POLL_INTERVAL: "2"
+      OUTBOX_RETRY_DELAY: "5"
+    depends_on:
+      kafka:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+
+
+  notification-consumer:
+    image: iot-monitoring-app:local
+    command: ["python", "-m", "services.notification_consumer.main"]
+    restart: on-failure
+    stop_grace_period: 60s
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      KAFKA_ALERT_TOPIC: alerts.critical
+      KAFKA_ALERT_DLQ_TOPIC: "${KAFKA_ALERT_DLQ_TOPIC:-alerts.critical.dlq}"
+      KAFKA_NOTIFICATION_GROUP_ID: notification-consumer
+
+      # Configuration Notification Consumer
+      NOTIFICATION_DRY_RUN: "${NOTIFICATION_DRY_RUN:-true}"
+      NOTIFICATION_MOCK_MODE: "${NOTIFICATION_MOCK_MODE:-false}"
+      NOTIFICATION_MAX_ATTEMPTS: "${NOTIFICATION_MAX_ATTEMPTS:-3}"
+      NOTIFICATION_RETRY_DELAY: "${NOTIFICATION_RETRY_DELAY:-5}"
+
+      # Configuration SMTP Gmail
+      SMTP_HOST: "${SMTP_HOST:-smtp.gmail.com}"
+      SMTP_PORT: "${SMTP_PORT:-587}"
+      SMTP_USERNAME: "${SMTP_USERNAME:-}"
+      SMTP_PASSWORD: "${SMTP_PASSWORD:-}"
+      SMTP_RECIPIENT: "${SMTP_RECIPIENT:-}"
+
+      # Configuration PostgreSQL
+      POSTGRES_DSN: postgresql://iot:iot@postgres:5432/iot_monitoring
+
+    depends_on:
+      kafka:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+
+
   dashboard:
     image: iot-monitoring-app:local
     command: ["streamlit", "run", "dashboard/app.py", "--server.address=0.0.0.0", "--server.port=8501"]
