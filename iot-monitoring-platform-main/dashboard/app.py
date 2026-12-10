@@ -305,6 +305,7 @@ with st.sidebar:
         devices = read_data("""
             SELECT DISTINCT device_id
             FROM telemetry
+            WHERE device_id IN ('convoyeur-01', 'convoyeur-02', 'convoyeur-03')
             ORDER BY device_id
         """)
 
@@ -365,7 +366,9 @@ with st.sidebar:
 
 def load_telemetry():
 
-    conditions = []
+    conditions = [
+        "device_id IN ('convoyeur-01', 'convoyeur-02', 'convoyeur-03')"
+    ]
     params = []
 
     if selected_device != "All devices":
@@ -419,6 +422,7 @@ def load_latest_devices():
             recorded_at,
             received_at
         FROM telemetry
+        WHERE device_id IN ('convoyeur-01', 'convoyeur-02', 'convoyeur-03')
         ORDER BY device_id, received_at DESC, id DESC
     """)
 
@@ -429,7 +433,9 @@ def load_latest_devices():
 
 def load_alerts(active_only=False):
 
-    conditions = []
+    conditions = [
+        "device_id IN ('convoyeur-01', 'convoyeur-02', 'convoyeur-03')"
+    ]
     params = []
 
     if active_only:
@@ -471,7 +477,9 @@ def load_alerts(active_only=False):
 
 def load_notifications():
 
-    conditions = []
+    conditions = [
+        "a.device_id IN ('convoyeur-01', 'convoyeur-02', 'convoyeur-03')"
+    ]
     params = []
 
     if selected_device != "All devices":
